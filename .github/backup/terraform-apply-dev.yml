@@ -1,0 +1,160 @@
+name: Terraform Apply - Dev Environment
+
+on:
+  push:
+    branches: [ dev ]
+    paths:
+      - '**/*.tf'
+      - '**/*.tfvars'
+      - '**/*.tfbackend'
+      - '**/*.sh'
+      - '.github/workflows/terraform-apply-dev.yml'
+
+env:
+  TF_VERSION: '1.14.3'
+  AWS_REGION: 'us-east-1'
+  ENVIRONMENT: 'dev'
+  AWS_ACCOUNT_ID_DEV: ${{ secrets.AWS_ACCOUNT_ID_DEV }}
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  terraform-apply-dev:
+    name: Apply Terraform to Dev Environment
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Set Module Targets
+      id: changed_modules
+      run: |
+        # Get list of changed files in this push
+        CHANGED_FILES=$(git diff --name-only HEAD~1 HEAD)
+        echo "Changed files:"
+        echo "$CHANGED_FILES"
+        
+        # Initialize targets array
+        TARGETS=()
+        
+        # Check if shared microservice module changed (affects all microservices)
+        MICROSERVICE_MODULE_CHANGED=false
+        if echo "$CHANGED_FILES" | grep -qE '^microservice_module/'; then
+          MICROSERVICE_MODULE_CHANGED=true
+          echo "Shared microservice module changed - will target all microservices"
+        fi
+        
+        # Infrastructure modules - only from manage_infra.sh
+        if echo "$CHANGED_FILES" | grep -qE '^ecr/'; then
+          TARGETS+=("-target=module.ecr")
+        fi
+        
+        if echo "$CHANGED_FILES" | grep -qE '^ecs_cluster/'; then
+          TARGETS+=("-target=module.ecs_cluster")
+        fi
+        
+        if echo "$CHANGED_FILES" | grep -qE '^alb_https_listener/'; then
+          TARGETS+=("-target=module.alb_https_listener")
+        fi
+        
+        if echo "$CHANGED_FILES" | grep -qE '^aws_chatbot/'; then
+          TARGETS+=("-target=module.aws_chatbot")
+        fi
+        
+        if echo "$CHANGED_FILES" | grep -qE '^amp/'; then
+          TARGETS+=("-target=module.amp[0]")
+        fi
+        
+        if echo "$CHANGED_FILES" | grep -qE '^reverse_proxy_ec2/'; then
+          TARGETS+=("-target=module.reverse_proxy_ec2")
+        fi
+        
+        if echo "$CHANGED_FILES" | grep -qE '^github_oidc/'; then
+          TARGETS+=("-target=module.github_oidc")
+        fi
+        
+        # Microservices - check individual service configs or shared module
+        if [ "$MICROSERVICE_MODULE_CHANGED" = true ] || echo "$CHANGED_FILES" | grep -qE '^microservice_configs/chat_service\.yaml'; then
+          TARGETS+=("-target=module.microservices[\\\"chat\\\"]")
+        fi
+        
+        if [ "$MICROSERVICE_MODULE_CHANGED" = true ] || echo "$CHANGED_FILES" | grep -qE '^microservice_configs/websocket_service\.yaml'; then
+          TARGETS+=("-target=module.microservices[\\\"websocket\\\"]")
+        fi
+        
+        if [ "$MICROSERVICE_MODULE_CHANGED" = true ] || echo "$CHANGED_FILES" | grep -qE '^microservice_configs/orgname_platform\.yaml'; then
+          TARGETS+=("-target=module.microservices[\\\"orgname_platform\\\"]")
+        fi
+        
+        if [ "$MICROSERVICE_MODULE_CHANGED" = true ] || echo "$CHANGED_FILES" | grep -qE '^microservice_configs/embedding_service\.yaml'; then
+          TARGETS+=("-target=module.microservices[\\\"embedding\\\"]")
+        fi
+        
+        # Check if any targets were identified
+        if [ ${#TARGETS[@]} -eq 0 ]; then
+          echo "No relevant Terraform changes detected in known modules"
+          echo "skip_apply=true" >> $GITHUB_OUTPUT
+          echo "targets=" >> $GITHUB_OUTPUT
+        else
+          echo "Detected changes in modules: ${TARGETS[*]}"
+          echo "skip_apply=false" >> $GITHUB_OUTPUT
+          echo "targets=${TARGETS[*]}" >> $GITHUB_OUTPUT
+        fi
+      working-directory: .
+
+    - name: Setup Terraform
+      if: steps.changed_modules.outputs.skip_apply == 'false'
+      uses: hashicorp/setup-terraform@v3
+      with:
+        terraform_version: ${{ env.TF_VERSION }}
+
+    - name: Configure AWS credentials
+      if: steps.changed_modules.outputs.skip_apply == 'false'
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        role-to-assume: arn:aws:iam::${{ env.AWS_ACCOUNT_ID_DEV }}:role/github-actions-OIDC-role
+        aws-region: ${{ env.AWS_REGION }}
+
+    - name: Terraform Init - Dev
+      if: steps.changed_modules.outputs.skip_apply == 'false'
+      run: |
+        terraform init -backend-config=backend_config/non_prod.tfbackend
+      working-directory: .
+
+    - name: Terraform Select Workspace - Dev
+      if: steps.changed_modules.outputs.skip_apply == 'false'
+      run: |
+        terraform workspace select dev || terraform workspace new dev
+      working-directory: .
+
+    - name: Terraform Plan - Dev
+      if: steps.changed_modules.outputs.skip_apply == 'false'
+      run: |
+        terraform plan ${{ steps.changed_modules.outputs.targets }} -var-file=env.tfvars -out=tfplan
+      working-directory: .
+
+    - name: Terraform Apply - Dev
+      if: steps.changed_modules.outputs.skip_apply == 'false'
+      run: |
+        terraform apply -auto-approve tfplan
+      working-directory: .
+
+    - name: Terraform Output - Dev
+      if: steps.changed_modules.outputs.skip_apply == 'false'
+      run: |
+        echo "=== Terraform Apply Completed Successfully ==="
+        echo "Environment: ${{ env.ENVIRONMENT }}"
+        echo "Targeted modules: ${{ steps.changed_modules.outputs.targets }}"
+        echo "AWS Region: ${{ env.AWS_REGION }}"
+      working-directory: .
+
+    - name: Skip Apply - No Changes
+      if: steps.changed_modules.outputs.skip_apply == 'true'
+      run: |
+        echo "=== No Terraform Changes Detected ==="
+        echo "Skipping Terraform apply for dev environment"

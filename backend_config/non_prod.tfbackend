@@ -1,0 +1,5 @@
+bucket         = "appname-server-terraform-state-dev"
+dynamodb_table = "appname-server-terraform-locks"
+key            = "terraform.tfstate"
+region         = "us-east-1"    
+encrypt        = true

@@ -1,0 +1,67 @@
+# Monitoring Configuration
+# This file contains environment-specific configuration for monitoring services
+# Currently configured for: Typesense Cloud
+
+# You can add other monitoring targets (Redis, ElasticSearch, etc.) by:
+# 1. Adding a new section under "targets"
+# 2. Configuring the appropriate exporter in the module
+
+targets:
+  typesense:
+    environments:
+      dev:
+        enabled: false  # Monitoring is production-only
+        typesense_hosts:
+          - "dev-cluster.a1.typesense.net"
+        typesense_api_key_secret_name: "TYPESENSE_API_KEY_DEV"
+        desired_task_count: 1
+        enable_task_count_alarm: false
+        
+      prod:
+        enabled: true
+        # For multi-node clusters, specify all nodes
+        typesense_hosts:
+          - "etmzpxgvnid370fyp-1.a1.typesense.net"
+          - "etmzpxgvnid370fyp-2.a1.typesense.net"
+          - "etmzpxgvnid370fyp-3.a1.typesense.net"
+          - "etmzpxgvnid370fyp-4.a1.typesense.net"
+          - "etmzpxgvnid370fyp-5.a1.typesense.net"
+        typesense_port: "443"
+        typesense_protocol: "https"
+        # Secret key name in appname/prod secret
+        typesense_api_key_secret_name: "TYPESENSE_API_KEY"
+        desired_task_count: 1
+        enable_task_count_alarm: true
+        task_count_alarm_threshold: 1
+
+    # Advanced configuration (optional overrides)
+    advanced:
+      # Resource allocation
+      task_cpu: 1536        # 1.5 vCPU total
+      task_memory: 3072     # 3 GB total
+      instance_type: "t4g.medium"  # 2 vCPU, 4 GB RAM
+      
+      # Container resources (must sum to task_cpu and task_memory)
+      exporter_cpu: 768            # 0.75 vCPU
+      exporter_memory: 1536        # 1.5 GB
+      prometheus_agent_cpu: 768    # 0.75 vCPU
+      prometheus_agent_memory: 1536 # 1.5 GB
+      
+      # Prometheus configuration
+      scrape_interval: "30s"
+      remote_write_interval: "30s"
+      exporter_port: 8888  # Default port for typesense-prometheus-exporter
+
+# Future monitoring targets can be added here:
+# targets:
+#   redis:
+#     environments:
+#       prod:
+#         enabled: true
+#         redis_host: "redis.example.com"
+#   elasticsearch:
+#     environments:
+#       prod:
+#         enabled: true
+#         es_host: "es.example.com"
+

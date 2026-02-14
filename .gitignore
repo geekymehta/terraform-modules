@@ -1,0 +1,26 @@
+# Local .terraform directories
+**/.terraform/*
+
+# Exclude CLI configuration files
+.terraformrc
+*.lock.hcl
+terraform.rc
+*.tfstate*
+
+# Terraform plan files
+*.tfplan
+*.out
+
+# IDE and editor files
+.vscode/
+
+# Exclude tfstate files
+ecs-cluster/*.tfstate
+ecs-cluster/*.tfstate.*
+ecs-cluster/**/*.tfstate/*
+
+# Exclude .pem files
+*.pem
+
+# Exclude server repo that is cloned while building the image
+appname-backend

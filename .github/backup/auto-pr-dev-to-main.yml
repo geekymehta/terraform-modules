@@ -1,0 +1,64 @@
+name: "Auto PR: Dev to Main"
+
+on:
+  push:
+    branches:
+      - dev
+    paths-ignore:
+      - '.github/**'
+
+jobs:
+  create-pr:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+          ref: dev
+
+      - name: Fetch all branches
+        run: |
+          git fetch origin main dev
+          echo "Available branches:"
+          git branch -r
+
+      - name: Check if PR already exists
+        id: check-pr
+        run: |
+          # Check if a PR from dev to main already exists
+          PR_EXISTS=$(gh pr list --base main --head dev --state open --json number --jq '.[0].number // empty')
+          if [ -n "$PR_EXISTS" ]; then
+            echo "pr_exists=true" >> $GITHUB_OUTPUT
+            echo "pr_number=$PR_EXISTS" >> $GITHUB_OUTPUT
+          else
+            echo "pr_exists=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Update existing PR
+        if: steps.check-pr.outputs.pr_exists == 'true'
+        run: |
+          echo "Updating existing PR #${{ steps.check-pr.outputs.pr_number }}"
+          
+          # Get commit IDs from dev that are not in main
+          # First ensure we have the latest refs
+          git fetch origin main dev
+          COMMIT_IDS=$(git log origin/main..origin/dev --oneline --format="%h - %s" | head -20)
+          
+          gh pr edit ${{ steps.check-pr.outputs.pr_number }} \
+            --title "🔄 Auto-sync: Dev to Main" \
+            --body "This PR automatically syncs changes from the dev branch to main."
+
+
+      - name: Create new PR
+        if: steps.check-pr.outputs.pr_exists == 'false'
+        run: |
+          echo "Creating new PR from dev to main"
+          gh pr create \
+            --base main \
+            --head dev \
+            --title "🔄 Auto-sync: Dev to Main" \
+            --body "This PR automatically syncs changes from the dev branch to main."

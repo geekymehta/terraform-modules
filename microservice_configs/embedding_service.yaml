@@ -1,0 +1,31 @@
+microservices:
+  embedding:
+    service_name_prefix: "appname-embedding-server"
+    environments:
+      prod:
+        alb_http_listener_rule_priority: 60
+        max_service_capacity: 80
+        min_service_capacity: 8
+        task_cpu: 1024
+        task_memory: 1600
+        ecs_instance_max_capacity: 20
+        ecs_instance_min_capacity: 2
+        health_check_path: "/meta"
+        health_check_timeout: 5
+        host_header: [ "embeddings.api.com" ]
+        container_port: 8080
+        instance_type: "c8g.xlarge"
+        enable_task_count_alarm: true
+        task_count_alarm_threshold: 1
+        enable_max_task_count_alarm: true
+        max_running_tasks_threshold: 50
+        enable_asg_capacity_alarm: true
+        asg_capacity_alarm_threshold: 90
+        create_acm_certificates: true
+        scale_in_cooldown: 300
+        log_router:
+          enabled: true
+          cpu: 128
+          memory: 400
+        severe_traffic_drop_threshold: 4000
+        severe_traffic_drop_anomaly_band: 12

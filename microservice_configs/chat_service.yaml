@@ -1,0 +1,95 @@
+microservices:
+  chat:
+    service_name_prefix: "appname-chat-server"
+    environments:
+      dev:
+        alb_http_listener_rule_priority: 30
+        max_service_capacity: 2
+        min_service_capacity: 1
+        task_cpu: 1920
+        task_memory: 3584
+        prometheus_agent_cpu: 64
+        prometheus_agent_memory: 128
+        ecs_instance_max_capacity: 4
+        ecs_instance_min_capacity: 1
+        health_check_path: "/chat/health"
+        path_pattern: [ "/chat*", "/conversation-image*" ]
+        container_port: 3080
+        instance_type: "t4g.medium"
+        enable_task_count_alarm: false
+        task_count_alarm_threshold: 1
+        enable_container_healthcheck: true
+        container_healthcheck_command: ["CMD-SHELL", "curl -f http://localhost:3080/chat/health || exit 1"]
+        container_healthcheck_interval: 30
+        container_healthcheck_timeout: 5
+        container_healthcheck_retries: 3
+        container_healthcheck_start_period: 300
+        scale_in_cooldown: 60
+        environment_variables:
+          NODE_ENV: "dev"
+          NODE_OPTIONS: "--enable-source-maps"
+          ECS_SERVICE_NAME: "appname-chat-server-dev"
+      uat:
+        alb_http_listener_rule_priority: 30
+        max_service_capacity: 2
+        min_service_capacity: 1
+        task_cpu: 2048
+        task_memory: 3700
+        ecs_instance_max_capacity: 4
+        ecs_instance_min_capacity: 1
+        health_check_path: "/chat/health"
+        path_pattern: [ "/chat*", "/conversation-image*" ]
+        container_port: 3080
+        instance_type: "t4g.medium"
+        enable_task_count_alarm: false
+        task_count_alarm_threshold: 2
+        enable_container_healthcheck: true
+        container_healthcheck_command: ["CMD-SHELL", "curl -f http://localhost:3080/chat/health || exit 1"]
+        container_healthcheck_interval: 30
+        container_healthcheck_timeout: 5
+        container_healthcheck_retries: 3
+        container_healthcheck_start_period: 60
+        scale_in_cooldown: 60
+        environment_variables:
+          NODE_ENV: "uat"
+          NODE_OPTIONS: "--enable-source-maps"
+          ECS_SERVICE_NAME: "appname-chat-server-uat"
+      prod:
+        alb_http_listener_rule_priority: 50
+        max_service_capacity: 150
+        min_service_capacity: 30
+        task_cpu: 3584
+        task_memory: 6800
+        enable_amp_metrics_sidecar: true
+        prometheus_agent_cpu: 64
+        prometheus_agent_memory: 128
+        ecs_instance_max_capacity: 150
+        ecs_instance_min_capacity: 30
+        health_check_path: "/chat/health"
+        path_pattern: [ "/chat*", "/conversation-image*" ]
+        container_port: 3080
+        instance_type: "c8g.xlarge"
+        enable_task_count_alarm: true
+        task_count_alarm_threshold: 5
+        enable_max_task_count_alarm: true
+        max_running_tasks_threshold: 75
+        enable_asg_capacity_alarm: true
+        asg_capacity_alarm_threshold: 90
+        enable_container_healthcheck: true
+        container_healthcheck_command: ["CMD-SHELL", "curl -f http://localhost:3080/chat/health || exit 1"]
+        container_healthcheck_interval: 30
+        container_healthcheck_timeout: 5
+        container_healthcheck_retries: 3
+        container_healthcheck_start_period: 60
+        cpu_target_value: 65
+        scale_in_cooldown: 300
+        environment_variables:
+          NODE_ENV: "prod"
+          NODE_OPTIONS: "--enable-source-maps"
+          ECS_SERVICE_NAME: "appname-chat-server-prod"
+        log_router:
+          enabled: true
+          cpu: 128
+          memory: 400
+        severe_traffic_drop_threshold: 140000
+        high_5xx_error_count_threshold: 15000

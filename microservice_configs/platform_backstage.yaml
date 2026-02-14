@@ -1,0 +1,37 @@
+microservices:
+  orgname_platform:
+    service_name_prefix: "platform-backstage"
+    environments:
+      dev:
+        alb_http_listener_rule_priority: 80
+        max_service_capacity: 5
+        min_service_capacity: 1
+        task_cpu: 1024
+        task_memory: 1800
+        ecs_instance_desired_capacity: 1
+        ecs_instance_max_capacity: 5
+        ecs_instance_min_capacity: 1
+        health_check_path: "/.backstage/health/v1/liveness"
+        container_port: 7007
+        instance_type: "t4g.small"
+        enable_task_count_alarm: false
+        task_count_alarm_threshold: 1
+        host_header: [ "platform.orgname.ai" ]
+        environment_variables:
+          POSTGRES_PORT: 5432
+          POSTGRES_USER: "neondb_owner"
+          APP_CONFIG_app_environment: "production"
+          APP_CONFIG_app_baseUrl: "https://platform.orgname.ai"
+          APP_CONFIG_backend_baseUrl: "https://platform.orgname.ai"
+          APP_CONFIG_backend_cors_origin: "https://platform.orgname.ai"
+          NODE_OPTIONS: "--no-node-snapshot"
+          PGSSLMODE: "require"
+        secret_environment_variables:
+          GITHUB_APP_ID: "GITHUB_APP_ID"
+          GITHUB_APP_CLIENT_ID: "GITHUB_APP_CLIENT_ID"
+          GITHUB_APP_CLIENT_SECRET: "GITHUB_APP_CLIENT_SECRET"
+          GITHUB_APP_PRIVATE_KEY: "GITHUB_APP_PRIVATE_KEY"
+          POSTGRES_HOST: "POSTGRES_HOST"
+          POSTGRES_PASSWORD: "POSTGRES_PASSWORD"
+          AUTH_GITHUB_CLIENT_ID: "AUTH_GITHUB_CLIENT_ID"
+          AUTH_GITHUB_CLIENT_SECRET: "AUTH_GITHUB_CLIENT_SECRET"
